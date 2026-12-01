@@ -924,7 +924,7 @@ static void render(double rate, double pitch)
 		/* new timing: step through the unit's frames at the new rate */
 		src = xmalloc((n + 1) * sizeof(double));
 		for (k = 0; k < n; k++)
-			src[k + 1] = src[k] + f[k].len * (snd[i].len > 0 ? snd[i].len : 1) / (rate * (f[k].voiced ? 1 : hiss_rate));
+			src[k + 1] = src[k] + (double)f[k].len * (snd[i].len > 0 ? snd[i].len : 1) / (rate * (f[k].voiced ? 1 : hiss_rate));
 		total = src[n];
 		for (t = 0; t < total;) {
 			struct frame *s;
@@ -1053,14 +1053,14 @@ static void compress(void)
 		return;
 	lev = xmalloc(nout * sizeof(double));
 	for (i = 0; i < nout; i++) {
-		env += (out[i] * out[i] - env) / w;
+		env += ((double)out[i] * out[i] - env) / w;
 		lev[i] = sqrt(env);
 		if (lev[i] > top)
 			top = lev[i];
 	}
 	/* the same backwards, so the level does not lag */
 	for (env = lev[nout - 1] * lev[nout - 1], i = nout; i-- > 0;) {
-		env += (out[i] * out[i] - env) / w;
+		env += ((double)out[i] * out[i] - env) / w;
 		lev[i] = (lev[i] + sqrt(env)) / 2;
 	}
 	for (i = 0; i < nout; i++) {

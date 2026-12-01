@@ -240,7 +240,7 @@ static int voice_load(struct voice *v, const char *dir, const char *id)
 			mean /= dl ? dl : 1;
 			for (i = 0; i < dl; i++) {
 				v->wave[i] = (float)((w[off + i] - mean) / 128.0);
-				rms += v->wave[i] * v->wave[i];
+				rms += (double)v->wave[i] * v->wave[i];
 			}
 			rms = sqrt(rms / (dl ? dl : 1));
 			for (i = 0; i < dl && rms > 0; i++)
