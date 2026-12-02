@@ -12,7 +12,7 @@ never waits for the synthesiser.
   15 MacInTalk 3 voices) and the `live-plaintalk-*` voices (Agnes, Bruce
   and Victoria, standard and high quality) run
   [synth/macintalk](../synth/macintalk). This is our own synthesiser, and it
-  reads the voice data of Apple. `cd synth/macintalk && make && make voices && sudo make install`
+  reads the voice data of Apple. `make macintalk voices-macintalk && sudo make install macintalk`
   builds the synthesiser and downloads the data. The PlainTalk voices
   also must have `unar` or `unrar` to unpack their disk image.
 
@@ -27,7 +27,7 @@ tts_program_macintalk=/usr/local/bin/macintalk
 The `live-mssam-*` voices (Microsoft Sam, Mike and Mary, and Mike and
 Mary for telephone) run [synth/mssam](../synth/mssam). This is our own
 synthesiser, and it reads the voice data of Microsoft.
-`cd synth/mssam && make && make voices && sudo make install` builds the
+`make mssam voices-mssam && sudo make install mssam` builds the
 synthesiser and downloads the data. Its setting is `tts_program_mssam`.
 
 Refer to [docs/voice-format.md](voice-format.md#live-voices-modetts).

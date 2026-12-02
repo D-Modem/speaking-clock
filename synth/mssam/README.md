@@ -7,10 +7,11 @@ has no files from Microsoft. At build time, `tools/fetch-mssam.py`
 downloads the package of Microsoft and keeps only the voice data.
 
 ```sh
-make                 # build mssam
-make voices          # fetch the voice data into ../../sources/mssam (8 MB download, needs cabextract or 7z)
-make test            # speak a sentence with each voice
-sudo make install    # /usr/local/bin/mssam and /usr/local/share/mssam
+# from the top of the repository
+make mssam                 # build build/synth/mssam/mssam
+make voices-mssam          # download the voice data into sources/mssam (8 MB, needs cabextract or 7z)
+make test-mssam            # speak a sentence with each voice
+sudo make install mssam    # /usr/local/bin/mssam and /usr/local/share/mssam
 ```
 
 ```

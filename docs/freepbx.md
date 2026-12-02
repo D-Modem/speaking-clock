@@ -14,7 +14,7 @@ also have a number that extensions can dial.
 
 ## Text to speech engines
 
-`sudo make install` installs `dmodem-tts` in `/usr/local/bin`. It also
+`sudo make install` (or only `sudo make install tts`) installs `dmodem-tts` in `/usr/local/bin`. It also
 installs one link to `dmodem-tts` for each voice of our synthesisers:
 
 - `dmodem-tts-mssam-<voice>`: `sam`, `mike`, `mary`, `mike-tel` and

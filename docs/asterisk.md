@@ -1,9 +1,8 @@
 # Asterisk
 
 ```sh
-cd asterisk
-make                 # needs Asterisk's headers (asterisk-dev, or make install-headers)
-sudo make install    # module, speakingclock.conf, voices into sounds/speaking-clock
+make asterisk                # needs Asterisk's headers (asterisk-dev, or make install-headers)
+sudo make install asterisk   # module, speakingclock.conf, voices into sounds/speaking-clock
 asterisk -rx 'module load app_speakingclock.so'
 ```
 

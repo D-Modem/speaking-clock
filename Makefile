@@ -1,110 +1,178 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Builds and installs everything: the PBX modules, our synthesisers and the
-# voices.
 #
-#   make                  build the modules for the PBXs found here, the
-#                         synthesisers, sclock-render, and fetch the
-#                         Microsoft and Apple voice data
-#   sudo make install     install the modules, their configs, voices/, the
-#                         synthesisers with their voice data, and
-#                         dmodem-tts with a link for each voice
-#   make test             render 30 seconds of a voice with sclock-render
-#   make clean            remove what make built (keeps sources/)
-#   make distclean        also remove the downloaded voice data
+# Springboard to CMake. CMake builds this project. This Makefile only calls
+# CMake, so that the usual make commands operate:
 #
-# Settings:
-#   PBX="asterisk freeswitch"   which modules to build (default: the PBXs
-#                               whose headers are installed)
-#   FETCH=no                    don't download the voice data; the live
-#                               mssam, macintalk and plaintalk voices then
-#                               won't speak until it is fetched
-#   SYNTH=no                    skip synth/mssam and synth/macintalk
-#   PREFIX=/usr/local           where the synthesisers go
-#   DESTDIR=...                 staging root, for packaging
-# and the sub-makes' own: ASTERISK_INCLUDE, FS_INCLUDE, MODULES_DIR,
-# CONF_DIR, SOUNDS_DIR (see asterisk/Makefile and freeswitch/Makefile).
+#   make                       configure (if necessary) and build all
+#   make <target>...           build only these CMake targets
+#   make install               build all, then install all
+#   make install <name>...     build all, then install only these install
+#                              components
+#   make test                  build all, then run the tests (ctest)
+#   make components            show the install components
+#   make targets               show the CMake targets
+#   make configure             run the CMake configure step again
+#   make clean                 remove what the build made (keep the cache)
+#   make distclean             remove the build directory
 #
-# Microsoft's and Apple's voice files are not in this repository: they are
-# downloaded from the Internet Archive into sources/ (tools/fetch-mssam.py,
-# tools/fetch-macintalk.py). The PlainTalk voices need unar or unrar, and
-# the Microsoft voices cabextract or 7z.
+# Settings (on the command line or in the environment):
+#
+#   BUILD_DIR=build            the CMake build directory
+#   BUILD_TYPE=Release         CMAKE_BUILD_TYPE (default: the default of
+#                              the project)
+#   GENERATOR=Ninja            the CMake generator (default: Ninja if it is
+#                              installed, else Unix Makefiles). It applies
+#                              only to a new build directory.
+#   PREFIX=/usr/local          the install prefix
+#   DESTDIR=...                the staging root, for packaging
+#   CMAKE_ARGS="-DX=Y ..."     more arguments for the configure step
+#   JOBS=N                     the number of parallel build jobs
+#   CTEST_ARGS="-L quick"      more arguments for ctest (make test)
+#   TOOLCHAIN=file.cmake       CMAKE_TOOLCHAIN_FILE, for a cross build
+#
+# When a setting that the configure step uses changes, the next make
+# configures again.
 
-PREFIX ?= /usr/local
+# Settings of this project (the same names as before CMake):
+#
+#   PBX="asterisk freeswitch"  the modules to build (default: the PBXs whose
+#                              headers are installed; PBX=none for no module)
+#   FETCH=no                   do not download the voice data. The live
+#                              mssam, macintalk and plaintalk voices then do
+#                              not speak until it is downloaded
+#   SYNTH=no                   do not build synth/mssam and synth/macintalk
+#   ASTERISK_INCLUDE=...       the headers of Asterisk (default: /usr/include)
+#   FS_INCLUDE=...             the headers of FreeSWITCH (default: pkg-config)
+#   MODULES_DIR=, CONF_DIR=, SOUNDS_DIR=
+#                              the directories of the PBX (default: from
+#                              pkg-config, else the directories of the
+#                              distribution)
+#
+# The targets and components of this project:
+#
+#   make asterisk, make freeswitch, make core, make mssam, make macintalk
+#   make voices-mssam, make voices-macintalk   download the voice data
+#   make test-mssam, make test-macintalk       speak a sentence with each voice
+#   make clean-voices          remove the downloaded voice data
+#   sudo make install asterisk freeswitch mssam macintalk tts
 FETCH ?= yes
 SYNTH ?= yes
+onoff = $(if $(filter no NO off OFF 0,$(1)),OFF,ON)
+PROJECT_CMAKE_ARGS = -DSC_FETCH=$(call onoff,$(FETCH)) -DSC_SYNTH=$(call onoff,$(SYNTH)) \
+	"-DSC_PBX=$(or $(strip $(PBX)),auto)" \
+	$(if $(ASTERISK_INCLUDE),-DASTERISK_INCLUDE=$(ASTERISK_INCLUDE)) \
+	$(if $(FS_INCLUDE),-DFS_INCLUDE=$(FS_INCLUDE)) \
+	$(if $(MODULES_DIR),-DASTERISK_MODULES_DIR=$(MODULES_DIR) -DFREESWITCH_MODULES_DIR=$(MODULES_DIR)) \
+	$(if $(CONF_DIR),-DASTERISK_CONF_DIR=$(CONF_DIR) -DFREESWITCH_CONF_DIR=$(CONF_DIR)) \
+	$(if $(SOUNDS_DIR),-DASTERISK_SOUNDS_DIR=$(SOUNDS_DIR) -DFREESWITCH_SOUNDS_DIR=$(SOUNDS_DIR))
 
-# PBXs whose headers are installed
-HAVE_ASTERISK := $(if $(ASTERISK_INCLUDE),$(wildcard $(ASTERISK_INCLUDE)/asterisk.h),$(wildcard /usr/include/asterisk.h))
-HAVE_FREESWITCH := $(or $(shell pkg-config --exists freeswitch 2>/dev/null && echo yes), \
-	$(if $(FS_INCLUDE),$(wildcard $(FS_INCLUDE)/switch.h)), \
-	$(wildcard /usr/include/freeswitch/switch.h /usr/local/freeswitch/include/freeswitch/switch.h))
-PBX ?= $(if $(HAVE_ASTERISK),asterisk) $(if $(HAVE_FREESWITCH),freeswitch)
-PBX := $(strip $(PBX))
+CMAKE ?= cmake
+CTEST ?= ctest
+BUILD_DIR ?= build
+BUILD_TYPE ?=
+GENERATOR ?= $(if $(shell command -v ninja 2>/dev/null),Ninja,Unix Makefiles)
+PREFIX ?= /usr/local
+JOBS ?=
+TOOLCHAIN ?=
+CMAKE_ARGS ?=
+CTEST_ARGS ?=
 
-SYNTHS := $(if $(filter yes,$(SYNTH)),mssam macintalk)
-VOICEDATA := $(if $(filter yes,$(FETCH)),$(addprefix voices-,$(SYNTHS)))
-SUBMAKE = $(MAKE) PREFIX=$(PREFIX)
+# The configure arguments. A change to them starts a new configure step.
+CONFIGURE_ARGS = $(if $(BUILD_TYPE),-DCMAKE_BUILD_TYPE=$(BUILD_TYPE)) \
+	-DCMAKE_INSTALL_PREFIX=$(PREFIX) \
+	$(if $(TOOLCHAIN),-DCMAKE_TOOLCHAIN_FILE=$(abspath $(TOOLCHAIN))) \
+	$(PROJECT_CMAKE_ARGS) $(CMAKE_ARGS)
 
-# the voices that dmodem-tts gets a link for (dmodem-tts-<synth>-<voice>)
-MSSAM_VOICES := sam mike mary mike-tel mary-tel
-MACINTALK_VOICES := albert bad-news bahh bells boing bubbles cellos deranged \
-	fred good-news hysterical junior kathy pipe-organ princess ralph \
-	trinoids whisper zarvox agnes agnes-hq bruce bruce-hq victoria victoria-hq
+PARALLEL = --parallel $(JOBS)
+STAMP = $(BUILD_DIR)/.springboard-args
 
-all: check-pbx $(PBX) $(SYNTHS) core $(VOICEDATA)
+# The goals that this Makefile operates itself. All other goals are CMake
+# targets, or install components after "install".
+OWN_GOALS = all install test components targets configure clean distclean \
+	reconfigure-if-needed
+NAMES = $(filter-out $(OWN_GOALS),$(MAKECMDGOALS))
+INSTALL_GOAL = $(filter install,$(MAKECMDGOALS))
 
-check-pbx:
-	@if [ -z "$(PBX)" ]; then \
-		echo "No Asterisk or FreeSWITCH headers found: building only the synthesisers"; \
-		echo "and sclock-render. Install asterisk-dev or libfreeswitch-dev, or set"; \
-		echo "PBX=asterisk / PBX=freeswitch with ASTERISK_INCLUDE= / FS_INCLUDE=."; \
-	else echo "Building for: $(PBX)"; fi
+# Make must not use its built-in rules, must not run goals in parallel, and
+# must not look for files with the same names as the goals (for example, a
+# directory with the same name as a CMake target).
+MAKEFLAGS += --no-builtin-rules
+.SUFFIXES:
+.NOTPARALLEL:
+.PHONY: $(OWN_GOALS) $(NAMES)
 
-asterisk freeswitch core:
-	$(MAKE) -C $@
+# Build all targets, or only the targets on the command line.
+all: reconfigure-if-needed
+	$(CMAKE) --build $(BUILD_DIR) $(PARALLEL)
 
-mssam macintalk:
-	$(SUBMAKE) -C synth/$@
+# Configure the build directory when it has no cache, or when the configure
+# arguments changed since the last configure step.
+reconfigure-if-needed:
+	@args='$(strip $(CONFIGURE_ARGS))'; \
+	if [ ! -f $(BUILD_DIR)/CMakeCache.txt ]; then \
+		echo '$(CMAKE) -S . -B $(BUILD_DIR) -G "$(GENERATOR)" '"$$args"; \
+		$(CMAKE) -S . -B $(BUILD_DIR) -G "$(GENERATOR)" $(CONFIGURE_ARGS) \
+			&& printf '%s\n' "$$args" > $(STAMP); \
+	elif [ "$$(cat $(STAMP) 2>/dev/null)" != "$$args" ]; then \
+		echo '$(CMAKE) -S . -B $(BUILD_DIR) '"$$args"; \
+		$(CMAKE) -S . -B $(BUILD_DIR) $(CONFIGURE_ARGS) \
+			&& printf '%s\n' "$$args" > $(STAMP); \
+	fi
 
-voices-mssam voices-macintalk:
-	$(SUBMAKE) -C synth/$(@:voices-%=%) voices
+# Run the configure step again, also when no argument changed.
+configure:
+	rm -f $(STAMP)
+	@$(MAKE) --no-print-directory reconfigure-if-needed
 
-# voices/ goes into each PBX's sounds directory with its module
-install: all $(addprefix install-,$(PBX)) $(if $(VOICEDATA),$(addprefix install-,$(SYNTHS)),$(addprefix install-bin-,$(SYNTHS))) $(if $(SYNTHS),install-tts)
+# Build all, then install all components, or only the components on the
+# command line. Stop if a name is not an install component.
+install: all
+	@for c in $(NAMES); do \
+		grep -qs -- "STREQUAL \"$$c\"" $$(find $(BUILD_DIR) -name cmake_install.cmake) || { \
+			echo "make install: \"$$c\" is not an install component."; \
+			echo "Components: $$($(MAKE) -s --no-print-directory components | tr '\n' ' ')"; \
+			exit 1; }; \
+	done
+ifeq ($(NAMES),)
+	$(CMAKE) --install $(BUILD_DIR)
+else
+	@set -e; for c in $(NAMES); do \
+		echo "$(CMAKE) --install $(BUILD_DIR) --component $$c"; \
+		$(CMAKE) --install $(BUILD_DIR) --component $$c; \
+	done
+endif
 
-install-asterisk install-freeswitch:
-	$(MAKE) -C $(@:install-%=%) install
+# Build all, then run the tests.
+test: all
+	$(CTEST) --test-dir $(BUILD_DIR) --output-on-failure $(if $(JOBS),-j$(JOBS)) $(CTEST_ARGS)
 
-install-mssam install-macintalk:
-	$(SUBMAKE) -C synth/$(@:install-%=%) install
+# Show the names of the install components.
+components: reconfigure-if-needed
+	@find $(BUILD_DIR) -name cmake_install.cmake -exec \
+		sed -n 's/.*CMAKE_INSTALL_COMPONENT STREQUAL "\([^"]*\)".*/\1/p' {} + \
+		| sort -u
 
-# FETCH=no: the program only; its voice data can be installed later
-install-bin-mssam install-bin-macintalk:
-	install -d $(DESTDIR)$(PREFIX)/bin
-	install -m 755 synth/$(@:install-bin-%=%)/$(@:install-bin-%=%) $(DESTDIR)$(PREFIX)/bin/
+# Show the CMake targets.
+targets: reconfigure-if-needed
+	@$(CMAKE) --build $(BUILD_DIR) --target help
 
-# dmodem-tts, and a link for each voice: a TTS engine for FreePBX (docs/freepbx.md)
-install-tts:
-	install -d $(DESTDIR)$(PREFIX)/bin
-	install -m 755 tools/dmodem-tts $(DESTDIR)$(PREFIX)/bin/dmodem-tts
-	for v in $(MSSAM_VOICES); do ln -sf dmodem-tts $(DESTDIR)$(PREFIX)/bin/dmodem-tts-mssam-$$v; done
-	for v in $(MACINTALK_VOICES); do ln -sf dmodem-tts $(DESTDIR)$(PREFIX)/bin/dmodem-tts-macintalk-$$v; done
-
-test: core
-	cd core && ./sclock-render -v ../voices tim-pat-simmons 1762791295 30 /tmp/sclock-test.sln Europe/London
-	@echo "/tmp/sclock-test.sln (8 kHz signed linear)"
-
+# Remove the build products. Keep the CMake cache.
 clean:
-	$(MAKE) -C asterisk clean
-	$(MAKE) -C freeswitch clean
-	$(MAKE) -C core clean
-	$(MAKE) -C synth/mssam clean
-	$(MAKE) -C synth/macintalk clean
+	@if [ -f $(BUILD_DIR)/CMakeCache.txt ]; then \
+		$(CMAKE) --build $(BUILD_DIR) --target clean; fi
 
-distclean: clean
-	rm -rf sources/mssam sources/macintalk
+# Remove the build directory.
+distclean:
+	rm -rf $(BUILD_DIR)
 
-.PHONY: all check-pbx asterisk freeswitch core mssam macintalk \
-	voices-mssam voices-macintalk install install-asterisk install-freeswitch \
-	install-mssam install-macintalk install-bin-mssam install-bin-macintalk install-tts \
-	test clean distclean
+# Build one CMake target. After "install", a name is an install component:
+# the install rule operates it, so this rule does nothing.
+$(NAMES): reconfigure-if-needed
+ifeq ($(INSTALL_GOAL),)
+	$(CMAKE) --build $(BUILD_DIR) $(PARALLEL) --target $@
+else
+	@:
+endif
+
+# Make must not try to make this file again.
+Makefile: ;
