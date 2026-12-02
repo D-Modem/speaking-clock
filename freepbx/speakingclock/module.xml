@@ -2,7 +2,7 @@
 	<rawname>speakingclock</rawname>
 	<repo>unsupported</repo>
 	<name>Speaking Clock</name>
-	<version>16.0.1</version>
+	<version>16.0.2</version>
 	<publisher>D-Modem Authors</publisher>
 	<license>GPLv2+</license>
 	<licenselink>https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt</licenselink>
@@ -14,6 +14,7 @@
 	</description>
 	<more-info>https://github.com/D-Modem/speaking-clock</more-info>
 	<changelog>
+		*16.0.2* Adds the dmodem-tts voices as engines of Text To Speech Engines on install, and removes them on uninstall
 		*16.0.1* Clocks as destinations and dialable numbers, speakingclock.conf from the settings
 	</changelog>
 	<menuitems>

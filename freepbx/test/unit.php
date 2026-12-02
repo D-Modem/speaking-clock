@@ -5,7 +5,7 @@
 // unit.php - the FreePBX module's tests, without FreePBX: a small stand-in
 // for what the module uses of it (the kvstore, needreload(), the extension
 // classes), then the forms, the store, the voices, speakingclock.conf, the
-// dialplan, the destinations and the pages.  php freepbx/test/unit.php;
+// dialplan, the destinations, the pages and the text to speech engines.  php freepbx/test/unit.php;
 // exit status 0 if all pass.
 
 error_reporting(E_ALL);
@@ -227,6 +227,61 @@ ok(isset($sc->getActionBar(['display' => 'speakingclock', 'view' => 'form', 'clo
 /* uninstall empties the store */
 $sc->uninstall();
 ok($sc->getClocks() === [], 'uninstall');
+
+/* text to speech engines: the dmodem-tts links in a bin folder */
+use FreePBX\modules\Speakingclock\Tts;
+ok(Tts::name('dmodem-tts-mssam-mike') === 'dmodem-mssam-mike', 'engine name');
+ok(Tts::name('dmodem-tts-macintalk-pipe-organ') === 'dmodem-macintalk-pipe-organ', 'engine name with -');
+ok(Tts::name('dmodem-tts') === null && Tts::name('dmodem-tts-dectalk-paul') === null &&
+	Tts::name('dmodem-tts-mssam-Mike;x') === null, 'not engine names');
+$bin = sys_get_temp_dir() . '/sc-tts-' . getmypid();
+@mkdir($bin);
+file_put_contents("$bin/dmodem-tts", "#!/bin/sh\n");
+foreach (['mssam-mike', 'mssam-sam', 'macintalk-zarvox'] as $l)
+	@symlink("$bin/dmodem-tts", "$bin/dmodem-tts-$l");
+@symlink("$bin/missing", "$bin/dmodem-tts-mssam-mary");
+Tts::$dirs = [$bin, '/nonexistent'];
+$eng = Tts::engines();
+ok(array_keys($eng) === ['dmodem-macintalk-zarvox', 'dmodem-mssam-mike', 'dmodem-mssam-sam'] &&
+	$eng['dmodem-mssam-mike'] === "$bin/dmodem-tts-mssam-mike", 'engines found: ' . json_encode($eng));
+
+/* no Text To Speech Engines module (no table): nothing to do */
+$db = new PDO('sqlite::memory:');
+$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$sc2 = new Speakingclock((object)['Config' => new FakeConfig(), 'Database' => $db]);
+ok($sc2->registerTts() === [] && $sc2->unregisterTts() === [], 'no ttsengines table');
+$sc3 = new Speakingclock((object)['Config' => new FakeConfig()]);
+ok($sc3->registerTts() === [], 'no database');
+
+/* the module's table, with flite and a row of a person with one of our names */
+$db->exec('CREATE TABLE ttsengines (id INTEGER PRIMARY KEY AUTOINCREMENT, name VARCHAR(50), path VARCHAR(255))');
+$db->exec("INSERT INTO ttsengines (name, path) VALUES ('flite', '/usr/bin/flite'), ('dmodem-mssam-sam', '/opt/mine/sam')");
+$rows = function () use ($db) {
+	$r = [];
+	foreach ($db->query('SELECT name, path FROM ttsengines ORDER BY name') as $x)
+		$r[$x['name']] = $x['path'];
+	return $r;
+};
+ok($sc2->registerTts() === ['dmodem-macintalk-zarvox', 'dmodem-mssam-mike'], 'install adds the engines');
+$r = $rows();
+ok(count($r) === 4 && $r['dmodem-mssam-mike'] === "$bin/dmodem-tts-mssam-mike" &&
+	$r['dmodem-mssam-sam'] === '/opt/mine/sam' && $r['flite'] === '/usr/bin/flite', 'rows: ' . json_encode($r));
+ok($sc2->registerTts() === [], 'install again adds nothing');
+/* our row with an old path gets the new path */
+$db->exec("UPDATE ttsengines SET path = '/old/bin/dmodem-tts-mssam-mike' WHERE name = 'dmodem-mssam-mike'");
+ok($sc2->registerTts() === ['dmodem-mssam-mike'] && $rows()['dmodem-mssam-mike'] === "$bin/dmodem-tts-mssam-mike", 'path changed');
+$u = $sc2->unregisterTts();
+sort($u);
+ok($u === ['dmodem-macintalk-zarvox', 'dmodem-mssam-mike'], 'uninstall removes ours: ' . json_encode($u));
+$r = $rows();
+ok(array_keys($r) === ['dmodem-mssam-sam', 'flite'], 'other rows kept: ' . json_encode($r));
+/* install() and uninstall() do it too */
+$sc2->install();
+ok(count($rows()) === 4, 'install() registers');
+$sc2->uninstall();
+ok(count($rows()) === 2, 'uninstall() unregisters');
+array_map('unlink', glob("$bin/*"));
+rmdir($bin);
 
 echo "$passed passed, $failed failed\n";
 exit($failed ? 1 : 0);

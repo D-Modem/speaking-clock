@@ -5,13 +5,16 @@
 // Speakingclock.class.php - the FreePBX module (BMO): clocks kept in the
 // module's store, each a destination (app-speakingclock,<name>,1) and
 // optionally a number to dial; speakingclock.conf written from the
-// settings on Apply Config.
+// settings on Apply Config; our dmodem-tts voices added to the Text To
+// Speech Engines module on install.
 
 namespace FreePBX\modules;
 
 require_once __DIR__ . '/lib/Clock.php';
+require_once __DIR__ . '/lib/Tts.php';
 
 use FreePBX\modules\Speakingclock\Clock;
+use FreePBX\modules\Speakingclock\Tts;
 
 class Speakingclock extends \FreePBX_Helpers implements \BMO
 {
@@ -52,12 +55,59 @@ class Speakingclock extends \FreePBX_Helpers implements \BMO
 		foreach ($def as $k => $v)
 			if (!is_array($have) || !array_key_exists($k, $have))
 				$this->setConfig($k, self::stored($v), self::SETTINGS);
+		$this->registerTts();
 	}
 
 	public function uninstall()
 	{
 		$this->delById(self::SETTINGS);
 		$this->delById(self::CLOCKS);
+		$this->unregisterTts();
+	}
+
+	/**
+	 * Summary: give FreePBX's database (PDO), or null if there is none.
+	 */
+	private function db()
+	{
+		$d = isset($this->FreePBX->Database) ? $this->FreePBX->Database : null;
+		return $d instanceof \PDO ? $d : null;
+	}
+
+	/**
+	 * Summary: add each dmodem-tts voice link that is installed as an
+	 * engine of the Text To Speech Engines module. Does nothing if that
+	 * module is not installed. Returns the names that were added or changed.
+	 */
+	public function registerTts()
+	{
+		$done = Tts::register($this->db(), Tts::engines());
+		if ($done)
+			$this->say(sprintf(_('Added %d text to speech engines: %s'),
+				count($done), implode(', ', $done)));
+		return $done;
+	}
+
+	/**
+	 * Summary: remove the text to speech engines that registerTts() added.
+	 * Returns the names that were removed.
+	 */
+	public function unregisterTts()
+	{
+		$done = Tts::unregister($this->db());
+		if ($done)
+			$this->say(sprintf(_('Removed %d text to speech engines'), count($done)));
+		return $done;
+	}
+
+	/**
+	 * Summary: show a line in the output of Module Admin and fwconsole,
+	 * if FreePBX gives a function for it.
+	 */
+	private function say($msg)
+	{
+		if (function_exists('out'))
+			out($msg);
 	}
 
 	private function astVarLibDir()
