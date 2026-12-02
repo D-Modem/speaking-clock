@@ -4,7 +4,7 @@
 //
 // Tts.php - our voices as engines of FreePBX's Text To Speech Engines
 // module: one row in its ttsengines table for each dmodem-tts-<synth>-<voice>
-// link that make install-tts puts in the bin folders.
+// link that make install (component tts) puts in the bin folders.
 
 namespace FreePBX\modules\Speakingclock;
 
@@ -16,7 +16,7 @@ class Tts
 	/* the length of ttsengines.name */
 	const NAME_MAX = 50;
 
-	/* where make install-tts puts the links (PREFIX/bin) */
+	/* where make install (component tts) puts the links (PREFIX/bin) */
 	public static $dirs = ['/usr/local/bin', '/usr/bin'];
 
 	/**

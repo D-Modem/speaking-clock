@@ -26,7 +26,7 @@ $active = $view === 'form' ? '' : $view;
 	</p>
 	<?php if (!$voices): ?>
 		<div class="alert alert-warning">
-			<?php echo sprintf(_('No voices found in %s. Install app_speakingclock and its voices (make install in the speaking-clock repository\'s asterisk folder), or set the voice folder under Settings.'), S::h($settings['voicedir'])); ?>
+			<?php echo sprintf(_('No voices found in %s. Install app_speakingclock and its voices (make install asterisk in the speaking-clock repository), or set the voice folder under Settings.'), S::h($settings['voicedir'])); ?>
 		</div>
 	<?php endif; ?>
 	<ul class="nav nav-tabs" role="tablist">

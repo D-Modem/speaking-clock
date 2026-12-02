@@ -23,9 +23,11 @@ voices. This repository does not contain files from Apple. Refer to
 contents of the voice data and for the parts that are ours.
 
 ```
-make                     # build ./macintalk (C99, no dependencies but libm)
-make voices              # download the voice data to ../../sources/macintalk
-sudo make install        # /usr/local/bin/macintalk, /usr/local/share/macintalk
+# from the top of the repository
+make macintalk           # build build/synth/macintalk/macintalk (C99, no dependencies but libm)
+make voices-macintalk    # download the voice data to sources/macintalk
+make test-macintalk      # speak a sentence with each voice
+sudo make install macintalk  # /usr/local/bin/macintalk, /usr/local/share/macintalk
 
 macintalk -l
 macintalk -v zarvox -o zarvox.wav "That looks like a peaceful planet."

@@ -1,9 +1,8 @@
 # FreeSWITCH
 
 ```sh
-cd freeswitch
-make                 # needs FreeSWITCH's headers (libfreeswitch-dev, or a source install)
-sudo make install    # module, autoload_configs/speakingclock.conf.xml, voices into sounds/speaking-clock
+make freeswitch               # needs FreeSWITCH's headers (libfreeswitch-dev, or a source install)
+sudo make install freeswitch  # module, autoload_configs/speakingclock.conf.xml, voices into sounds/speaking-clock
 fs_cli -x 'load mod_speakingclock'
 ```
 
@@ -44,6 +43,6 @@ API (fs_cli):
 
 `PBX=freeswitch test/render_test.py` runs the timing test on the module.
 
-Without a PBX, `cd core && make` builds `sclock-render`. It does the same
-as `speakingclock render`:
-`./sclock-render -v ../voices tim-pat-simmons 1762791295 30 out.sln Europe/London`.
+Without a PBX, `make core` builds `build/core/sclock-render`. It does the
+same as `speakingclock render`:
+`build/core/sclock-render -v voices tim-pat-simmons 1762791295 30 out.sln Europe/London`.
