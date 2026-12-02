@@ -1,5 +1,7 @@
 # speaking-clock
 
+[![works with D-Modem](https://raw.githubusercontent.com/D-Modem/brand/main/badges/works-with-d-modem.svg)](https://github.com/D-Modem/D-Modem)
+
 This is a telephone speaking clock for Asterisk, FreePBX and FreeSWITCH.
 It has these voices, and each voice can give the time to the second:
 
