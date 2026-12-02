@@ -1,0 +1,132 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Copyright (C) 2026 D-Modem Authors
+#
+# dmodem-tts - speak text with our synthesisers (synth/mssam and
+# synth/macintalk) from a program that runs a TTS command, for example the
+# Text to Speech Engines of FreePBX.
+#
+# The name of the link gives the synthesiser and the voice:
+#
+#   dmodem-tts-mssam-mike        runs  mssam -v mike
+#   dmodem-tts-macintalk-zarvox  runs  macintalk -v zarvox
+#
+# or give them as options:  dmodem-tts -e mssam -v mike ...
+#
+# The options of flite, pico2wave, text2wave and swift are accepted, so a
+# link can replace each of these engines:
+#
+#   -o FILE, -w FILE, --wave=FILE   the WAV file (default: standard output)
+#   -f FILE                         the file with the text (flite, swift)
+#   -f RATE                         a number: the sample rate (text2wave), ignored
+#   -p PARAMS, -l LANG, --lang=LANG ignored (swift, pico2wave)
+#   TEXT...                         the text.  One argument that is the path
+#                                   of a file is the file with the text
+#                                   (text2wave).
+#
+# The WAV is 22050 Hz (8000 Hz for mike-tel and mary-tel), 16-bit mono.
+# The caller changes the sample rate if necessary (FreePBX uses sox).
+#
+# DMODEM_TTS_MSSAM and DMODEM_TTS_MACINTALK give the locations of the
+# synthesisers. The default is the folder of this script, then the PATH.
+
+set -u -f
+
+me=${0##*/}
+
+# Summary: write a message to standard error and stop with status 1.
+# Arguments: the message.
+die() {
+	echo "$me: $*" >&2
+	exit 1
+}
+
+# Summary: write the usage to standard error and stop with status 2.
+usage() {
+	echo "usage: $me [-e mssam|macintalk] [-v voice] [-o out.wav] [-f text.txt] [text...]" >&2
+	exit 2
+}
+
+# Summary: write the location of a synthesiser to standard output.
+# Arguments: the synthesiser (mssam or macintalk).
+# The environment variable comes first, then the folder of this script,
+# then the PATH.
+program() {
+	case $1 in
+	mssam) p=${DMODEM_TTS_MSSAM:-} ;;
+	macintalk) p=${DMODEM_TTS_MACINTALK:-} ;;
+	*) die "unknown synthesiser: $1" ;;
+	esac
+	if [ -n "$p" ]; then
+		echo "$p"
+		return
+	fi
+	here=$(dirname -- "$0")
+	if [ -x "$here/$1" ]; then
+		echo "$here/$1"
+		return
+	fi
+	command -v "$1" || die "$1 is not installed"
+}
+
+engine=
+voice=
+# the link name: dmodem-tts-<engine>-<voice>
+case $me in
+dmodem-tts-mssam-*) engine=mssam voice=${me#dmodem-tts-mssam-} ;;
+dmodem-tts-macintalk-*) engine=macintalk voice=${me#dmodem-tts-macintalk-} ;;
+esac
+
+out=
+textfile=
+text=
+while [ $# -gt 0 ]; do
+	case $1 in
+	-e) [ $# -ge 2 ] || usage; engine=$2; shift 2 ;;
+	-v) [ $# -ge 2 ] || usage; voice=$2; shift 2 ;;
+	-o | -w) [ $# -ge 2 ] || usage; out=$2; shift 2 ;;
+	--wave=*) out=${1#--wave=}; shift ;;
+	-f)
+		[ $# -ge 2 ] || usage
+		case $2 in
+		*[!0-9]* | '') textfile=$2 ;;
+		*) ;; # text2wave: the sample rate
+		esac
+		shift 2 ;;
+	-p | -l) [ $# -ge 2 ] || usage; shift 2 ;;
+	--lang=*) shift ;;
+	-h | --help) usage ;;
+	--) shift; text="$text $*"; break ;;
+	# other words, also words that start with "-" (pico gives the text
+	# as one argument, and the text can start with "-")
+	*) text="$text $1"; shift ;;
+	esac
+done
+
+[ -n "$engine" ] && [ -n "$voice" ] || usage
+
+# text2wave gives the text file as the only argument
+set -- $text
+if [ -z "$textfile" ] && [ $# -eq 1 ] && [ -f "$1" ]; then
+	textfile=$1
+fi
+if [ -n "$textfile" ]; then
+	[ -r "$textfile" ] || die "cannot read $textfile"
+	text=$(cat -- "$textfile")
+fi
+
+# one line; the synthesisers read each argument as words
+text=$(printf '%s' "$text" | tr '\r\n\t' '   ')
+case $text in
+*[![:space:]]*) ;;
+*) die "no text" ;;
+esac
+
+prog=$(program "$engine") || exit 1
+# The space in front of the text stops the synthesiser from reading text
+# that starts with "-" as an option.
+if [ -n "$out" ]; then
+	exec "$prog" -v "$voice" -o "$out" " $text"
+else
+	exec "$prog" -v "$voice" " $text"
+fi
