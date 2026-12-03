@@ -6,6 +6,28 @@ sudo make install asterisk   # module, speakingclock.conf, voices into sounds/sp
 asterisk -rx 'module load app_speakingclock.so'
 ```
 
+## Asterisk headers
+
+To build `app_speakingclock`, you must have the headers of the Asterisk
+version that runs on the machine. If the build does not find
+`asterisk.h`, `make asterisk` stops with "The asterisk module is not in
+this build". Then `app_speakingclock` and the voices are not installed.
+
+Do one of these procedures:
+
+- Install the development package of your Asterisk version (for example,
+  `asterisk-dev`). On FreePBX, find the Asterisk package with
+  `dpkg -l | grep -i asterisk` (Debian) or `rpm -qa | grep -i asterisk`,
+  and install its `-dev` or `-devel` package. For example, for Asterisk 22
+  on a FreePBX distribution: `yum install asterisk22-devel`.
+- If you built Asterisk from its source, run `make install-headers` in the
+  Asterisk source folder.
+- If the headers are in a different folder, give that folder:
+  `make ASTERISK_INCLUDE=/usr/src/asterisk/include asterisk`.
+
+**Caution:** Use the headers of the same Asterisk version. If the version
+is different, Asterisk does not load the module.
+
 ```
 exten => 123,1,SpeakingClock(tim-pat-simmons,t(Europe/London))
 exten => 1194,1,SpeakingClock(tim-gordon-gow,t(Australia/Sydney))

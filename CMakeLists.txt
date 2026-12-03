@@ -268,6 +268,25 @@ if ("freeswitch" IN_LIST _pbx)
     add_custom_target(freeswitch DEPENDS mod_speakingclock)
 endif ()
 
+# sc_missing_pbx(NAME HINT): when the configure step did not select the
+# module NAME, make the target NAME stop with HINT. Without it, "make NAME"
+# stops with "No rule to make target".
+function(sc_missing_pbx name hint)
+    add_custom_target(${name}
+        COMMAND ${CMAKE_COMMAND} -E echo "The ${name} module is not in this build. ${hint}"
+        COMMAND ${CMAKE_COMMAND} -E false
+        VERBATIM)
+endfunction()
+
+if (NOT "asterisk" IN_LIST _pbx)
+    sc_missing_pbx(asterisk
+        "The build did not find asterisk.h in ${ASTERISK_INCLUDE}. Install the development headers of your Asterisk version, or set ASTERISK_INCLUDE=<folder of asterisk.h> (make) or -DASTERISK_INCLUDE (CMake). Refer to docs/asterisk.md.")
+endif ()
+if (NOT "freeswitch" IN_LIST _pbx)
+    sc_missing_pbx(freeswitch
+        "The build did not find the FreeSWITCH headers. Install libfreeswitch-dev, or set FS_INCLUDE=<folder of switch.h>. Refer to docs/freeswitch.md.")
+endif ()
+
 # ---- the synthesisers, their voice data and dmodem-tts
 
 # sc_synth(NAME FETCH_SCRIPT STAMP_FILE CFLAGS PATTERNS...): build
