@@ -219,6 +219,13 @@ foreach (['', 'form', 'settings', 'voices', 'dialplan'] as $view) {
 	$html = $sc->showPage();
 	ok(strpos($html, 'id="speakingclock"') !== false, "page '$view' renders");
 }
+$_REQUEST = ['view' => ''];
+$html = $sc->showPage();
+ok(strpos($html, 'class="speakingclock-edit"') !== false &&
+   strpos($html, 'view=form&amp;clock=oz"') !== false, 'clock row has an edit icon');
+ok(strpos($html, 'class="speakingclock-delete"') !== false &&
+   strpos($html, 'action=delete&amp;clock=oz"') !== false &&
+   strpos($html, 'confirm(&quot;Delete clock oz?&quot;)') !== false, 'clock row has a delete icon that asks first');
 $_REQUEST = ['view' => 'form', 'clock' => 'oz'];
 ok(strpos($sc->showPage(), 'value="1194"') !== false, 'form shows the number');
 ok(strpos($sc->showPage(), 'Australia/Sydney" selected') !== false, 'form shows the zone');
