@@ -18,7 +18,8 @@ Do one of these procedures:
 - Install the development package of your Asterisk version (for example,
   `asterisk-dev`). On FreePBX, find the Asterisk package with
   `dpkg -l | grep -i asterisk` (Debian) or `rpm -qa | grep -i asterisk`,
-  and install its `-dev` or `-devel` package.
+  and install its `-dev` or `-devel` package. For example, for Asterisk 22
+  on a FreePBX distribution: `yum install asterisk22-devel`.
 - If you built Asterisk from its source, run `make install-headers` in the
   Asterisk source folder.
 - If the headers are in a different folder, give that folder:
