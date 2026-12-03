@@ -142,7 +142,7 @@ install: all
 		grep -qs -- "STREQUAL \"$$c\"" $$(find $(BUILD_DIR) -name cmake_install.cmake) || { \
 			echo "make install: \"$$c\" is not an install component."; \
 			echo "Components: $$($(MAKE) -s --no-print-directory components | tr '\n' ' ')"; \
-			echo "To build a module for a PBX that this machine does not have, set PBX (for example, PBX=\"asterisk freepbx\")."; \
+			echo "To build a module for a PBX that this machine does not have, set PBX (for example, PBX=\"asterisk freepbx\"). The asterisk and freeswitch modules also need the headers of the PBX (docs/building.md)."; \
 			exit 1; }; \
 	done
 ifeq ($(NAMES),)
