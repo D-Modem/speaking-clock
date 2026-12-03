@@ -37,6 +37,11 @@ sudo make install    # the modules, the configuration and the voices
 make test            # render 30 seconds of Pat Simmons with sclock-render
 ```
 
+Each module has its own target. For example, `make freepbx` and
+`sudo make install asterisk tts freepbx` install the FreePBX module
+([FreePBX](docs/freepbx.md)). [Building and installing](docs/building.md)
+lists all targets.
+
 Then dial the clock from the dialplan:
 
 ```

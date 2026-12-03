@@ -1,14 +1,52 @@
 # FreePBX
 
-Do one of these procedures:
+The FreePBX module must have `app_speakingclock` and the voices in
+Asterisk. The text to speech engines must have `dmodem-tts`. Thus, install
+these three parts together.
 
-- Put `freepbx/speakingclock` into a tarball and install it with Module
-  Admin (upload).
-- Copy `freepbx/speakingclock` to `/var/www/html/admin/modules/` and run
-  `fwconsole ma install speakingclock`.
+## Install with make
 
-The module must have app_speakingclock, installed as [Asterisk](asterisk.md) tells.
-Then **Applications > Speaking Clock** lists your clocks. Each clock is a
+Do these steps on the FreePBX machine, from the top of the repository:
+
+```sh
+make
+sudo make install asterisk tts freepbx
+```
+
+The build includes the FreePBX module if `fwconsole` or
+`/etc/freepbx.conf` is on the machine. If the build does not find
+FreePBX, add `PBX="asterisk freepbx"` to the two commands.
+
+`make install freepbx` does these steps:
+
+1. It copies `freepbx/speakingclock` into the modules directory of FreePBX
+   (`/var/www/html/admin/modules`, or `AMPWEBROOT/admin/modules` from
+   `/etc/amportal.conf`).
+2. It runs `fwconsole chown`, `fwconsole ma install speakingclock` and
+   `fwconsole reload`.
+
+Install `tts` before `freepbx`, because the module adds the text to speech
+engines that it finds when it installs. `sudo make install` (all parts)
+installs the parts in the correct sequence.
+
+These settings change the install:
+
+- `FREEPBX_DIR=/path/admin/modules`: a different modules directory.
+- `FWCONSOLE=no`: copy the module, but do not run `fwconsole`. The install
+  also does not run `fwconsole` when you set `DESTDIR`.
+
+## Install with Module Admin
+
+`make freepbx` makes `build/freepbx/speakingclock-<version>.tgz`. In
+FreePBX, go to **Admin > Module Admin > Upload Modules** and upload this
+file. Then install the module.
+
+You must also install `app_speakingclock` and the voices, as
+[Asterisk](asterisk.md) tells, and `dmodem-tts` (`sudo make install tts`).
+
+## Use
+
+**Applications > Speaking Clock** lists your clocks. Each clock is a
 destination for inbound routes, IVRs and time conditions. Each clock can
 also have a number that extensions can dial.
 
