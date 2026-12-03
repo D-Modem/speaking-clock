@@ -25,8 +25,9 @@ component after `install`:
 | `freeswitch` | `freeswitch` | `mod_speakingclock.so`, `autoload_configs/speakingclock.conf.xml` (only if there is no file), `voices/` into `sounds/speaking-clock` |
 | `mssam` | `mssam` | `mssam`, and its voice data |
 | `macintalk` | `macintalk` | `macintalk`, and its voice data |
+| `freepbx` | `freepbx` | The target makes `build/freepbx/speakingclock-<version>.tgz` for Module Admin. The component installs `freepbx/speakingclock` into the modules directory of FreePBX, then runs `fwconsole` ([freepbx.md](freepbx.md)) |
+| `tts` | `tts` | `dmodem-tts`, and one link for each live voice ([freepbx.md](freepbx.md)). The target builds `mssam` and `macintalk` |
 | `core` | (none) | `build/core/sclock-render` |
-| | `tts` | `dmodem-tts`, and one link for each live voice ([freepbx.md](freepbx.md)) |
 
 For example: `make asterisk`, then `sudo make install asterisk`.
 `make components` shows the components. `make targets` shows all targets.
@@ -44,14 +45,17 @@ Other targets:
 
 The build makes `app_speakingclock` if the headers of Asterisk are
 installed. It makes `mod_speakingclock` if the headers of FreeSWITCH are
-installed. These settings change the build:
+installed. It includes the FreePBX module if `fwconsole` or
+`/etc/freepbx.conf` is on the machine. These settings change the build:
 
 | Setting of `make` | CMake option | Effect |
 |---|---|---|
-| `PBX="asterisk freeswitch"` | `SC_PBX` | Selects the modules. `PBX=none` builds no module. |
+| `PBX="asterisk freeswitch freepbx"` | `SC_PBX` | Selects the modules. `PBX=none` builds no module. |
 | `ASTERISK_INCLUDE=` | `ASTERISK_INCLUDE` | The headers of Asterisk, if they are not in `/usr/include`. |
 | `FS_INCLUDE=` | `FS_INCLUDE` | The headers of FreeSWITCH, if `pkg-config freeswitch` does not find them. |
 | `MODULES_DIR=`, `CONF_DIR=`, `SOUNDS_DIR=` | `ASTERISK_*_DIR`, `FREESWITCH_*_DIR` | The directories of the PBX. The default comes from `pkg-config`, else from the directories of the distribution. |
+| `FREEPBX_DIR=` | `FREEPBX_MODULES_DIR` | The modules directory of FreePBX. The default is `AMPWEBROOT/admin/modules` from `/etc/amportal.conf`, else `/var/www/html/admin/modules`. |
+| `FWCONSOLE=no` | `SC_FWCONSOLE=OFF` | `make install freepbx` copies the module, but does not run `fwconsole`. With `DESTDIR`, the install also does not run `fwconsole`. |
 | `FETCH=no` | `SC_FETCH=OFF` | Does not download the voice data. The install then installs the synthesisers only. |
 | `SYNTH=no` | `SC_SYNTH=OFF` | Does not build `mssam`, `macintalk` and `dmodem-tts`. |
 | `PREFIX=`, `DESTDIR=` | `CMAKE_INSTALL_PREFIX` | The usual install settings. |
@@ -72,5 +76,6 @@ cmake --build build
 sudo cmake --install build --component asterisk
 ```
 
-The pages for [Asterisk](asterisk.md), [FreeSWITCH](freeswitch.md) and
-[live voices](live-voices.md) build one part at a time.
+The pages for [Asterisk](asterisk.md), [FreeSWITCH](freeswitch.md),
+[FreePBX](freepbx.md) and [live voices](live-voices.md) build one part at
+a time.

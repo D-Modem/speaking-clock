@@ -35,14 +35,19 @@
 
 # Settings of this project (the same names as before CMake):
 #
-#   PBX="asterisk freeswitch"  the modules to build (default: the PBXs whose
-#                              headers are installed; PBX=none for no module)
+#   PBX="asterisk freepbx"     the modules to build: asterisk, freeswitch,
+#                              freepbx (default: the PBXs that are installed;
+#                              PBX=none for no module)
 #   FETCH=no                   do not download the voice data. The live
 #                              mssam, macintalk and plaintalk voices then do
 #                              not speak until it is downloaded
 #   SYNTH=no                   do not build synth/mssam and synth/macintalk
 #   ASTERISK_INCLUDE=...       the headers of Asterisk (default: /usr/include)
 #   FS_INCLUDE=...             the headers of FreeSWITCH (default: pkg-config)
+#   FREEPBX_DIR=...            the modules directory of FreePBX (default:
+#                              AMPWEBROOT/admin/modules)
+#   FWCONSOLE=no               make install freepbx: copy the module only, do
+#                              not run fwconsole
 #   MODULES_DIR=, CONF_DIR=, SOUNDS_DIR=
 #                              the directories of the PBX (default: from
 #                              pkg-config, else the directories of the
@@ -50,15 +55,21 @@
 #
 # The targets and components of this project:
 #
-#   make asterisk, make freeswitch, make core, make mssam, make macintalk
+#   make asterisk, make freeswitch, make freepbx, make tts, make core,
+#   make mssam, make macintalk
+#                              (make freepbx makes build/freepbx/*.tgz for
+#                              Module Admin)
 #   make voices-mssam, make voices-macintalk   download the voice data
 #   make test-mssam, make test-macintalk       speak a sentence with each voice
 #   make clean-voices          remove the downloaded voice data
-#   sudo make install asterisk freeswitch mssam macintalk tts
+#   sudo make install asterisk freeswitch mssam macintalk tts freepbx
 FETCH ?= yes
+FWCONSOLE ?= yes
 SYNTH ?= yes
 onoff = $(if $(filter no NO off OFF 0,$(1)),OFF,ON)
 PROJECT_CMAKE_ARGS = -DSC_FETCH=$(call onoff,$(FETCH)) -DSC_SYNTH=$(call onoff,$(SYNTH)) \
+	-DSC_FWCONSOLE=$(call onoff,$(FWCONSOLE)) \
+	$(if $(FREEPBX_DIR),-DFREEPBX_MODULES_DIR=$(FREEPBX_DIR)) \
 	"-DSC_PBX=$(or $(strip $(PBX)),auto)" \
 	$(if $(ASTERISK_INCLUDE),-DASTERISK_INCLUDE=$(ASTERISK_INCLUDE)) \
 	$(if $(FS_INCLUDE),-DFS_INCLUDE=$(FS_INCLUDE)) \
@@ -131,6 +142,7 @@ install: all
 		grep -qs -- "STREQUAL \"$$c\"" $$(find $(BUILD_DIR) -name cmake_install.cmake) || { \
 			echo "make install: \"$$c\" is not an install component."; \
 			echo "Components: $$($(MAKE) -s --no-print-directory components | tr '\n' ' ')"; \
+			echo "To build a module for a PBX that this machine does not have, set PBX (for example, PBX=\"asterisk freepbx\")."; \
 			exit 1; }; \
 	done
 ifeq ($(NAMES),)

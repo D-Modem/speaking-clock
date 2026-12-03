@@ -18,6 +18,8 @@
 #   mssam       mssam, and its voice data (with SC_FETCH)
 #   macintalk   macintalk, and its voice data (with SC_FETCH)
 #   tts         dmodem-tts and one link for each live voice (FreePBX)
+#   freepbx     the FreePBX module into the modules directory of FreePBX,
+#               then fwconsole installs it (with SC_FWCONSOLE)
 cmake_minimum_required(VERSION 3.16)
 project(speaking_clock C)
 
@@ -28,8 +30,9 @@ find_package(Threads REQUIRED)
 find_library(MATH_LIBRARY m)
 
 set(SC_PBX "auto" CACHE STRING
-    "The PBX modules to build: auto (the PBXs whose headers are installed), or a list of asterisk and freeswitch, or none")
+    "The PBX modules to build: auto (the PBXs that are installed), or a list of asterisk, freeswitch and freepbx, or none")
 option(SC_SYNTH "Build the synthesisers (synth/mssam, synth/macintalk)" ON)
+option(SC_FWCONSOLE "make install freepbx: run fwconsole to install the FreePBX module" ON)
 option(SC_FETCH "Download the voice data of Microsoft and Apple into sources/" ON)
 set(SC_SOURCES_DIR ${CMAKE_CURRENT_SOURCE_DIR}/sources CACHE PATH
     "Where the downloaded voice data goes")
@@ -110,6 +113,13 @@ else ()
     endif ()
 endif ()
 
+# FreePBX: fwconsole, or /etc/freepbx.conf
+find_program(FWCONSOLE fwconsole PATHS /usr/sbin /usr/local/sbin /var/lib/asterisk/bin)
+set(_have_freepbx OFF)
+if (FWCONSOLE OR EXISTS /etc/freepbx.conf)
+    set(_have_freepbx ON)
+endif ()
+
 string(REPLACE " " ";" _pbx "${SC_PBX}")
 if (_pbx STREQUAL "auto")
     set(_pbx "")
@@ -119,12 +129,15 @@ if (_pbx STREQUAL "auto")
     if (_have_freeswitch)
         list(APPEND _pbx freeswitch)
     endif ()
+    if (_have_freepbx)
+        list(APPEND _pbx freepbx)
+    endif ()
 elseif (_pbx STREQUAL "none")
     set(_pbx "")
 endif ()
 foreach (_p IN LISTS _pbx)
-    if (NOT _p MATCHES "^(asterisk|freeswitch)$")
-        message(FATAL_ERROR "SC_PBX: \"${_p}\" is not asterisk or freeswitch")
+    if (NOT _p MATCHES "^(asterisk|freeswitch|freepbx)$")
+        message(FATAL_ERROR "SC_PBX: \"${_p}\" is not asterisk, freeswitch or freepbx")
     endif ()
 endforeach ()
 
@@ -324,6 +337,8 @@ if (SC_SYNTH)
     set(MACINTALK_VOICES albert bad-news bahh bells boing bubbles cellos deranged
         fred good-news hysterical junior kathy pipe-organ princess ralph
         trinoids whisper zarvox agnes agnes-hq bruce bruce-hq victoria victoria-hq)
+    # ("make tts" builds the synthesisers that the links run)
+    add_custom_target(tts DEPENDS mssam macintalk)
     install(PROGRAMS tools/dmodem-tts DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT tts)
     set(_links "")
     foreach (_v ${MSSAM_VOICES})
@@ -338,6 +353,73 @@ if (SC_SYNTH)
             message(STATUS \"Installing: \${_bin}/\${_link} -> dmodem-tts\")
             file(CREATE_LINK dmodem-tts \"\${_bin}/\${_link}\" SYMBOLIC)
         endforeach ()" COMPONENT tts)
+endif ()
+
+# ---- the FreePBX module
+#
+# The target freepbx makes build/freepbx/speakingclock-VERSION.tgz, for
+# Module Admin (upload). The component freepbx installs the module into
+# FREEPBX_MODULES_DIR, then runs fwconsole chown, fwconsole ma install
+# speakingclock and fwconsole reload. The install of the component comes
+# after the install of tts, so that the module finds the dmodem-tts links
+# when "make install" installs all.
+file(READ ${CMAKE_CURRENT_SOURCE_DIR}/freepbx/speakingclock/module.xml _module_xml)
+string(REGEX MATCH "<version>([^<]+)</version>" _ "${_module_xml}")
+set(FREEPBX_MODULE_VERSION ${CMAKE_MATCH_1})
+file(GLOB_RECURSE _freepbx_files CONFIGURE_DEPENDS
+     ${CMAKE_CURRENT_SOURCE_DIR}/freepbx/speakingclock/*)
+set(_freepbx_tgz ${CMAKE_BINARY_DIR}/freepbx/speakingclock-${FREEPBX_MODULE_VERSION}.tgz)
+add_custom_command(OUTPUT ${_freepbx_tgz}
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/freepbx
+    COMMAND ${CMAKE_COMMAND} -E chdir ${CMAKE_CURRENT_SOURCE_DIR}/freepbx
+            ${CMAKE_COMMAND} -E tar czf ${_freepbx_tgz} speakingclock
+    DEPENDS ${_freepbx_files}
+    COMMENT "Making the FreePBX module ${_freepbx_tgz}"
+    VERBATIM)
+if ("freepbx" IN_LIST _pbx)
+    add_custom_target(freepbx ALL DEPENDS ${_freepbx_tgz})
+else ()
+    add_custom_target(freepbx DEPENDS ${_freepbx_tgz})
+endif ()
+
+find_program(PHP_EXECUTABLE php)
+if (PHP_EXECUTABLE)
+    add_test(NAME freepbx-unit
+        COMMAND ${PHP_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/freepbx/test/unit.php)
+endif ()
+
+if ("freepbx" IN_LIST _pbx)
+    # The modules directory: AMPWEBROOT of /etc/amportal.conf, else the
+    # directory of a usual FreePBX
+    set(_webroot /var/www/html)
+    if (EXISTS /etc/amportal.conf)
+        file(STRINGS /etc/amportal.conf _line REGEX "^AMPWEBROOT=")
+        if (_line)
+            string(REGEX REPLACE "^AMPWEBROOT=[ \t]*" "" _webroot "${_line}")
+        endif ()
+    endif ()
+    set(FREEPBX_MODULES_DIR ${_webroot}/admin/modules CACHE PATH
+        "The modules directory of FreePBX (the module goes into speakingclock/)")
+
+    install(DIRECTORY freepbx/speakingclock DESTINATION ${FREEPBX_MODULES_DIR}
+            COMPONENT freepbx)
+    # fwconsole installs the module. It does not run with DESTDIR (a package
+    # build), or without SC_FWCONSOLE, or without fwconsole.
+    install(CODE "
+        set(_fwconsole \"${FWCONSOLE}\")
+        set(_use \"${SC_FWCONSOLE}\")
+        if (NOT \"\$ENV{DESTDIR}\" STREQUAL \"\" OR NOT _use OR NOT _fwconsole)
+            message(STATUS \"To install the FreePBX module, run: fwconsole chown; fwconsole ma install speakingclock; fwconsole reload\")
+        else ()
+            foreach (_args \"chown\" \"ma;install;speakingclock\" \"reload\")
+                string(REPLACE \";\" \" \" _shown \"\${_args}\")
+                message(STATUS \"Running: \${_fwconsole} \${_shown}\")
+                execute_process(COMMAND \${_fwconsole} \${_args} RESULT_VARIABLE _rc)
+                if (NOT _rc EQUAL 0)
+                    message(FATAL_ERROR \"fwconsole \${_shown} failed (\${_rc})\")
+                endif ()
+            endforeach ()
+        endif ()" COMPONENT freepbx)
 endif ()
 
 # clean-voices: remove the downloaded voice data (make distclean did this
