@@ -50,6 +50,11 @@ You must also install `app_speakingclock` and the voices, as
 destination for inbound routes, IVRs and time conditions. Each clock can
 also have a number that extensions can dial.
 
+Each row of the list has two icons. The pencil icon opens the clock. The
+trash icon deletes the clock, after you confirm. If a route or another
+object uses the clock as its destination, the module does not delete the
+clock. Change that destination first.
+
 ## Text to speech engines
 
 `sudo make install` (or only `sudo make install tts`) installs `dmodem-tts` in `/usr/local/bin`. It also
