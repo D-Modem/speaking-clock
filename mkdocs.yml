@@ -1,0 +1,12 @@
+INHERIT: .site/mkdocs-base.yml
+# The speaking-clock site, https://d-modem.github.io/speaking-clock/: the README and docs/ with
+# the shared theme and workflow of brand (docs/sites.md of brand). The site is
+# built from a copy of docs/ (.site/docs), with the README as the home page.
+site_name: D-Modem speaking-clock
+site_description: "A telephone speaking clock for Asterisk, FreePBX and FreeSWITCH, with ports of early voice synthesizers"
+site_url: https://d-modem.github.io/speaking-clock/
+repo_url: https://github.com/D-Modem/speaking-clock
+repo_name: D-Modem/speaking-clock
+docs_dir: .site/docs
+extra:
+  repo: speaking-clock

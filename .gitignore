@@ -2,3 +2,5 @@
 /build*/
 /sources/
 __pycache__/
+.site/
+site/

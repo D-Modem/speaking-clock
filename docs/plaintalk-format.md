@@ -47,7 +47,7 @@ resource).
 | Header word | Agnes, Bruce, Victoria | What it is |
 |---|---|---|
 | 0 | 50 | the number of wave-phonemes (the tables are 50 × 50) |
-| 1, 2 | 100, 185, 125 (Victoria high quality: 70) | approximately the pitch period of the speaker, in samples at 22050 Hz. The median of the recorded periods (101, 191, 108) is better |
+| 1, 2 | 100, 185, 125 (Victoria high quality: 70) | about the pitch period of the speaker, in samples at 22050 Hz. The median of the recorded periods (101, 191, 108) is better |
 | 4 | 5739, 3922, 7804 | unknown |
 | 7 | 0x0702, high quality 0x0403 | the coding |
 

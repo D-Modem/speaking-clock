@@ -56,7 +56,7 @@ CLI:
 - `module reload app_speakingclock` reads the configuration and the
   voices again.
 
-Asterisk writes "Couldn't find application SpeakingClock in XML
+Asterisk writes "Could not find application SpeakingClock in XML
 documentation" in the log. The cause is that a module built outside the
 source tree of Asterisk has no installed XML documentation. This warning
 does not cause a problem.
